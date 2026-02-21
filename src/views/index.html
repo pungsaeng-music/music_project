@@ -19,7 +19,7 @@
         
         .glass-panel-left { background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(40px); border: 1px solid rgba(255, 255, 255, 0.4); box-shadow: 0 10px 40px 0 rgba(0, 0, 0, 0.2); }
         .glass-panel-right { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.6); }
-        .glass-qr { background: rgba(255, 255, 255, 0.6); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.5); box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .glass-qr { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.8); box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
         
         .rainbow-tag {
             background: linear-gradient(45deg, #8b8bec, #c189ea, #bf89eb); background-size: 400% 400%;
@@ -59,8 +59,9 @@
                     <span id="current-period" class="text-indigo-100 tracking-wide animate-pulse">시간표 로딩중...</span>
                 </div>
 
-                <h1 class="text-4xl md:text-5xl lg:text-6xl font-black mb-3 tracking-tighter text-white drop-shadow-xl">MUSIC REQUEST</h1>
+                <h1 class="text-4xl md:text-5xl lg:text-6xl font-black mb-2 tracking-tighter text-white drop-shadow-xl">MUSIC REQUEST</h1>
                 <p class="text-white font-bold text-lg md:text-xl opacity-90">당신의 신청곡이 학교에 울려 퍼집니다</p>
+                <p class="text-yellow-300 font-black text-sm md:text-base mt-2 tracking-widest drop-shadow-md">✨ by coding class ✨</p>
             </header>
 
             <form id="musicForm" class="space-y-3 md:space-y-4" autocomplete="off">
@@ -87,24 +88,24 @@
         </section>
 
         <section id="listContainer" class="lg:col-span-5 glass-panel-right p-6 md:p-8 rounded-[2rem] md:rounded-[3rem] flex flex-col h-[60vh] lg:h-auto overflow-hidden relative">
-            <div class="flex justify-between items-start mb-6">
-                <div>
-                    <h2 class="text-xl md:text-2xl font-black italic tracking-tight text-indigo-950">LIVE LIST</h2>
-                    <span class="flex items-center gap-1.5 bg-red-100 text-red-600 px-3 py-1 rounded-full text-[9px] font-black animate-pulse mt-1 w-fit">● ON AIR</span>
+            
+            <div class="flex justify-between items-start mb-4 md:mb-6">
+                <div class="flex flex-col gap-2">
+                    <div class="flex items-center gap-3">
+                        <h2 class="text-xl md:text-3xl font-black italic tracking-tight text-indigo-950">LIVE LIST</h2>
+                        <button id="adminModeBtn" onclick="toggleAdminMode()" class="text-slate-400 hover:text-slate-600 text-[11px] font-bold underline transition-colors">관리자</button>
+                        <button id="clearAllBtn" onclick="deleteAllRequests()" class="admin-view bg-red-500 hover:bg-red-600 text-white text-[10px] font-black px-2 py-1 rounded-md shadow-sm">전체 초기화</button>
+                    </div>
+                    <span class="flex items-center gap-1.5 bg-red-100 text-red-600 px-3 py-1 rounded-full text-[10px] font-black animate-pulse w-fit">● ON AIR</span>
                 </div>
                 
-                <div class="flex flex-col gap-2 items-end z-10">
-                    <button id="adminModeBtn" onclick="toggleAdminMode()" class="bg-slate-200/50 hover:bg-slate-300/50 text-slate-600 text-[10px] font-bold px-3 py-1.5 rounded-lg transition-all">관리자 로그인</button>
-                    <button id="clearAllBtn" onclick="deleteAllRequests()" class="admin-view bg-red-500 hover:bg-red-600 text-white text-[10px] font-black px-3 py-1.5 rounded-lg shadow-lg">전체 초기화</button>
+                <div class="hidden md:flex flex-col items-center justify-center p-2.5 glass-qr rounded-xl transform hover:scale-105 transition-transform shrink-0">
+                    <div id="qrcode" class="w-16 h-16 bg-white p-1 rounded-lg"></div>
+                    <span class="text-[10px] font-black text-indigo-900 mt-1.5 tracking-tight">📱 폰으로 신청</span>
                 </div>
             </div>
-
-            <div class="absolute top-6 right-6 lg:right-8 p-3 glass-qr rounded-2xl flex flex-col items-center justify-center transform hover:scale-105 transition-transform hidden md:flex z-0">
-                <div id="qrcode" class="w-20 h-20 bg-white p-1 rounded-lg"></div>
-                <span class="text-[11px] font-black text-indigo-900 mt-2 tracking-tight">📱 폰으로 신청하기</span>
-            </div>
             
-            <div id="requestList" class="flex-1 overflow-y-auto custom-scroll space-y-4 pr-1 mt-4 md:mt-12"></div>
+            <div id="requestList" class="flex-1 overflow-y-auto custom-scroll space-y-4 pr-1 mt-2"></div>
         </section>
     </main>
 
@@ -115,7 +116,7 @@
     const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     let isAdminActive = false;
 
-    // ⭐️ 풍생고 맞춤형 시간표 로직 (13:30 5교시 시작 기준)
+    // 풍생고 맞춤형 시간표 (13:30 5교시 시작)
     function updateClock() {
         const now = new Date();
         const days = ['일', '월', '화', '수', '목', '금', '토'];
@@ -131,22 +132,21 @@
         if (dayOfWeek === 0 || dayOfWeek === 6) {
             periodText = "주말 (학교 안 가는 날 😎)";
         } else {
-            // 풍생고 시간표 적용 (분 단위 계산)
             if (currentMinutes < 530) periodText = "등교 전 🌅";
-            else if (currentMinutes >= 530 && currentMinutes < 580) periodText = "1교시 수업중 📚"; // 08:50 ~ 09:40
-            else if (currentMinutes >= 580 && currentMinutes < 590) periodText = "쉬는 시간 🎵 (2교시 준비)"; // 09:40 ~ 09:50
-            else if (currentMinutes >= 590 && currentMinutes < 640) periodText = "2교시 수업중 📚"; // 09:50 ~ 10:40
-            else if (currentMinutes >= 640 && currentMinutes < 650) periodText = "쉬는 시간 🎵 (3교시 준비)"; // 10:40 ~ 10:50
-            else if (currentMinutes >= 650 && currentMinutes < 700) periodText = "3교시 수업중 📚"; // 10:50 ~ 11:40
-            else if (currentMinutes >= 700 && currentMinutes < 710) periodText = "쉬는 시간 🎵 (4교시 준비)"; // 11:40 ~ 11:50
-            else if (currentMinutes >= 710 && currentMinutes < 760) periodText = "4교시 수업중 📚"; // 11:50 ~ 12:40
-            else if (currentMinutes >= 760 && currentMinutes < 810) periodText = "점심 시간 🍚 (신청곡 듣기 딱 좋은 시간!)"; // 12:40 ~ 13:30
-            else if (currentMinutes >= 810 && currentMinutes < 860) periodText = "5교시 수업중 📚"; // 13:30 ~ 14:20
-            else if (currentMinutes >= 860 && currentMinutes < 870) periodText = "쉬는 시간 🎵 (6교시 준비)"; // 14:20 ~ 14:30
-            else if (currentMinutes >= 870 && currentMinutes < 920) periodText = "6교시 수업중 📚"; // 14:30 ~ 15:20
-            else if (currentMinutes >= 920 && currentMinutes < 930) periodText = "쉬는 시간 🎵 (7교시 준비)"; // 15:20 ~ 15:30
-            else if (currentMinutes >= 930 && currentMinutes < 980) periodText = "7교시 수업중 📚"; // 15:30 ~ 16:20
-            else if (currentMinutes >= 980) periodText = "청소 및 하교 🎒"; // 16:20 이후
+            else if (currentMinutes >= 530 && currentMinutes < 580) periodText = "1교시 수업중 📚";
+            else if (currentMinutes >= 580 && currentMinutes < 590) periodText = "쉬는 시간 🎵 (2교시 준비)";
+            else if (currentMinutes >= 590 && currentMinutes < 640) periodText = "2교시 수업중 📚";
+            else if (currentMinutes >= 640 && currentMinutes < 650) periodText = "쉬는 시간 🎵 (3교시 준비)";
+            else if (currentMinutes >= 650 && currentMinutes < 700) periodText = "3교시 수업중 📚";
+            else if (currentMinutes >= 700 && currentMinutes < 710) periodText = "쉬는 시간 🎵 (4교시 준비)";
+            else if (currentMinutes >= 710 && currentMinutes < 760) periodText = "4교시 수업중 📚";
+            else if (currentMinutes >= 760 && currentMinutes < 810) periodText = "점심 시간 🍚 (신청곡 듣기 딱 좋은 시간!)";
+            else if (currentMinutes >= 810 && currentMinutes < 860) periodText = "5교시 수업중 📚";
+            else if (currentMinutes >= 860 && currentMinutes < 870) periodText = "쉬는 시간 🎵 (6교시 준비)";
+            else if (currentMinutes >= 870 && currentMinutes < 920) periodText = "6교시 수업중 📚";
+            else if (currentMinutes >= 920 && currentMinutes < 930) periodText = "쉬는 시간 🎵 (7교시 준비)";
+            else if (currentMinutes >= 930 && currentMinutes < 980) periodText = "7교시 수업중 📚";
+            else if (currentMinutes >= 980) periodText = "청소 및 하교 🎒";
         }
 
         document.getElementById('current-period').innerText = periodText;
@@ -155,12 +155,13 @@
     setInterval(updateClock, 1000);
     updateClock(); 
 
+    // ⭐️ QR코드 URL을 Vercel 주소로 고정
     window.onload = () => {
-        const siteUrl = window.location.href; 
+        const siteUrl = 'https://musicproject-sigma.vercel.app/'; 
         new QRCode(document.getElementById("qrcode"), {
             text: siteUrl,
-            width: 80,
-            height: 80,
+            width: 64,
+            height: 64,
             colorDark : "#1e293b",
             colorLight : "#ffffff",
             correctLevel : QRCode.CorrectLevel.L
