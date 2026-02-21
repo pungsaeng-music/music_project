@@ -6,6 +6,7 @@
     <title>풍생고 신청곡 시스템</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Pretendard', sans-serif; background: #0f172a; color: #1e293b; margin: 0; min-height: 100vh; overflow-x: hidden; }
@@ -18,6 +19,7 @@
         
         .glass-panel-left { background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(40px); border: 1px solid rgba(255, 255, 255, 0.4); box-shadow: 0 10px 40px 0 rgba(0, 0, 0, 0.2); }
         .glass-panel-right { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.6); }
+        .glass-qr { background: rgba(255, 255, 255, 0.6); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.5); box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
         
         .rainbow-tag {
             background: linear-gradient(45deg, #8b8bec, #c189ea, #bf89eb); background-size: 400% 400%;
@@ -28,12 +30,20 @@
         .custom-input { background: white !important; border: 2px solid rgba(0, 0, 0, 0.05) !important; color: #1e293b !important; font-weight: 800; transition: all 0.3s; }
         .custom-input:disabled { background: rgba(255, 255, 255, 0.3) !important; color: rgba(255, 255, 255, 0.7) !important; cursor: not-allowed; }
         
-        .custom-scroll::-webkit-scrollbar { width: 4px; }
-        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.1); border-radius: 10px; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.15); border-radius: 10px; }
         
         .admin-view { display: none !important; }
         .admin-mode-active .admin-view { display: flex !important; }
         .like-btn:active { transform: scale(1.4); transition: 0.1s; }
+
+        #suggestions-list {
+            max-height: 250px; overflow-y: auto; z-index: 50;
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px);
+            border-radius: 1rem; box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            border: 2px solid rgba(99, 102, 241, 0.2);
+        }
+        .suggestion-item:hover { background-color: rgba(99, 102, 241, 0.1); }
     </style>
 </head>
 <body class="p-4 md:p-8">
@@ -41,14 +51,20 @@
 
     <main class="w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:h-[88vh]">
         
-        <section class="lg:col-span-7 glass-panel-left p-6 md:p-10 lg:p-14 rounded-[2rem] md:rounded-[3rem] flex flex-col justify-center">
-            <header class="mb-6 md:mb-10">
+        <section class="lg:col-span-7 glass-panel-left p-6 md:p-10 lg:p-14 rounded-[2rem] md:rounded-[3rem] flex flex-col justify-center relative">
+            <header class="mb-6 md:mb-8">
+                <div class="inline-flex items-center gap-3 bg-white/20 backdrop-blur-md border border-white/30 px-5 py-2.5 rounded-full text-white font-black mb-6 shadow-sm">
+                    <span id="current-time">00:00:00</span>
+                    <span class="w-1 h-1 bg-white/50 rounded-full"></span>
+                    <span id="current-period" class="text-indigo-100 tracking-wide animate-pulse">시간표 로딩중...</span>
+                </div>
+
                 <h1 class="text-4xl md:text-5xl lg:text-6xl font-black mb-3 tracking-tighter text-white drop-shadow-xl">MUSIC REQUEST</h1>
                 <p class="text-white font-bold text-lg md:text-xl opacity-90">당신의 신청곡이 학교에 울려 퍼집니다</p>
             </header>
 
             <form id="musicForm" class="space-y-3 md:space-y-4" autocomplete="off">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 relative">
                     <div class="relative">
                         <input type="text" id="requester" required placeholder="신청자 (학번 이름)" class="w-full custom-input rounded-xl md:rounded-2xl px-5 py-4 focus:outline-none focus:ring-4 focus:ring-white/50 text-base md:text-lg">
                         <div class="flex items-center gap-2 mt-2 px-2">
@@ -56,8 +72,13 @@
                             <label for="isAnonymous" class="text-white text-sm font-bold cursor-pointer select-none">익명으로 신청하기</label>
                         </div>
                     </div>
-                    <input type="text" id="title" required placeholder="노래 제목" class="custom-input rounded-xl md:rounded-2xl px-5 py-4 focus:outline-none focus:ring-4 focus:ring-white/50 transition-all text-base md:text-lg">
+                    
+                    <div class="relative">
+                        <input type="text" id="title" required placeholder="노래 제목 (검색해 보세요!)" class="w-full custom-input rounded-xl md:rounded-2xl px-5 py-4 focus:outline-none focus:ring-4 focus:ring-white/50 transition-all text-base md:text-lg">
+                        <div id="suggestions-list" class="absolute w-full mt-2 hidden custom-scroll"></div>
+                    </div>
                 </div>
+                
                 <input type="text" id="artist" required placeholder="가수 이름" class="w-full custom-input rounded-xl md:rounded-2xl px-5 py-4 focus:outline-none focus:ring-4 focus:ring-white/50 transition-all text-base md:text-lg">
                 <textarea id="story" rows="3" placeholder="사연을 적어주세요 (선택)" class="w-full custom-input rounded-xl md:rounded-2xl px-5 py-4 focus:outline-none focus:ring-4 focus:ring-white/50 transition-all resize-none text-base md:text-lg font-bold"></textarea>
                 <button type="submit" id="submitBtn" class="w-full bg-indigo-600 text-white font-black py-4 md:py-6 rounded-xl md:rounded-2xl hover:bg-indigo-700 active:scale-95 transition-all text-xl md:text-2xl shadow-2xl mt-2">신청하기</button>
@@ -65,20 +86,25 @@
             <p id="msg" class="text-center mt-4 font-black text-lg text-white drop-shadow-md min-h-[1.5rem]"></p>
         </section>
 
-        <section id="listContainer" class="lg:col-span-5 glass-panel-right p-6 md:p-8 rounded-[2rem] md:rounded-[3rem] flex flex-col h-[60vh] lg:h-auto overflow-hidden">
+        <section id="listContainer" class="lg:col-span-5 glass-panel-right p-6 md:p-8 rounded-[2rem] md:rounded-[3rem] flex flex-col h-[60vh] lg:h-auto overflow-hidden relative">
             <div class="flex justify-between items-start mb-6">
                 <div>
                     <h2 class="text-xl md:text-2xl font-black italic tracking-tight text-indigo-950">LIVE LIST</h2>
                     <span class="flex items-center gap-1.5 bg-red-100 text-red-600 px-3 py-1 rounded-full text-[9px] font-black animate-pulse mt-1 w-fit">● ON AIR</span>
                 </div>
                 
-                <div class="flex flex-col gap-2 items-end">
+                <div class="flex flex-col gap-2 items-end z-10">
                     <button id="adminModeBtn" onclick="toggleAdminMode()" class="bg-slate-200/50 hover:bg-slate-300/50 text-slate-600 text-[10px] font-bold px-3 py-1.5 rounded-lg transition-all">관리자 로그인</button>
                     <button id="clearAllBtn" onclick="deleteAllRequests()" class="admin-view bg-red-500 hover:bg-red-600 text-white text-[10px] font-black px-3 py-1.5 rounded-lg shadow-lg">전체 초기화</button>
                 </div>
             </div>
+
+            <div class="absolute top-6 right-6 lg:right-8 p-3 glass-qr rounded-2xl flex flex-col items-center justify-center transform hover:scale-105 transition-transform hidden md:flex z-0">
+                <div id="qrcode" class="w-20 h-20 bg-white p-1 rounded-lg"></div>
+                <span class="text-[11px] font-black text-indigo-900 mt-2 tracking-tight">📱 폰으로 신청하기</span>
+            </div>
             
-            <div id="requestList" class="flex-1 overflow-y-auto custom-scroll space-y-4 pr-1"></div>
+            <div id="requestList" class="flex-1 overflow-y-auto custom-scroll space-y-4 pr-1 mt-4 md:mt-12"></div>
         </section>
     </main>
 
@@ -86,11 +112,107 @@
     const SUPABASE_URL = 'https://xbkgnzjrzdadsttwjune.supabase.co'; 
     const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhia2duempyemRhZHN0dHdqdW5lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkwOTczMTAsImV4cCI6MjA4NDY3MzMxMH0.W29GXu9e4kI_7DzExdpNWK3ANr4CR0MXiHYSXpj1EnU';
     const ADMIN_PW = '0503';
-
     const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     let isAdminActive = false;
 
-    // 익명 토글 시 입력창 제어
+    // ⭐️ 풍생고 맞춤형 시간표 로직 (13:30 5교시 시작 기준)
+    function updateClock() {
+        const now = new Date();
+        const days = ['일', '월', '화', '수', '목', '금', '토'];
+        
+        const dateString = `${now.getMonth() + 1}월 ${now.getDate()}일 (${days[now.getDay()]})`;
+        const timeString = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+        document.getElementById('current-time').innerText = `${dateString} ${timeString}`;
+
+        const currentMinutes = now.getHours() * 60 + now.getMinutes();
+        const dayOfWeek = now.getDay();
+        let periodText = "수업 종료 (하교)";
+
+        if (dayOfWeek === 0 || dayOfWeek === 6) {
+            periodText = "주말 (학교 안 가는 날 😎)";
+        } else {
+            // 풍생고 시간표 적용 (분 단위 계산)
+            if (currentMinutes < 530) periodText = "등교 전 🌅";
+            else if (currentMinutes >= 530 && currentMinutes < 580) periodText = "1교시 수업중 📚"; // 08:50 ~ 09:40
+            else if (currentMinutes >= 580 && currentMinutes < 590) periodText = "쉬는 시간 🎵 (2교시 준비)"; // 09:40 ~ 09:50
+            else if (currentMinutes >= 590 && currentMinutes < 640) periodText = "2교시 수업중 📚"; // 09:50 ~ 10:40
+            else if (currentMinutes >= 640 && currentMinutes < 650) periodText = "쉬는 시간 🎵 (3교시 준비)"; // 10:40 ~ 10:50
+            else if (currentMinutes >= 650 && currentMinutes < 700) periodText = "3교시 수업중 📚"; // 10:50 ~ 11:40
+            else if (currentMinutes >= 700 && currentMinutes < 710) periodText = "쉬는 시간 🎵 (4교시 준비)"; // 11:40 ~ 11:50
+            else if (currentMinutes >= 710 && currentMinutes < 760) periodText = "4교시 수업중 📚"; // 11:50 ~ 12:40
+            else if (currentMinutes >= 760 && currentMinutes < 810) periodText = "점심 시간 🍚 (신청곡 듣기 딱 좋은 시간!)"; // 12:40 ~ 13:30
+            else if (currentMinutes >= 810 && currentMinutes < 860) periodText = "5교시 수업중 📚"; // 13:30 ~ 14:20
+            else if (currentMinutes >= 860 && currentMinutes < 870) periodText = "쉬는 시간 🎵 (6교시 준비)"; // 14:20 ~ 14:30
+            else if (currentMinutes >= 870 && currentMinutes < 920) periodText = "6교시 수업중 📚"; // 14:30 ~ 15:20
+            else if (currentMinutes >= 920 && currentMinutes < 930) periodText = "쉬는 시간 🎵 (7교시 준비)"; // 15:20 ~ 15:30
+            else if (currentMinutes >= 930 && currentMinutes < 980) periodText = "7교시 수업중 📚"; // 15:30 ~ 16:20
+            else if (currentMinutes >= 980) periodText = "청소 및 하교 🎒"; // 16:20 이후
+        }
+
+        document.getElementById('current-period').innerText = periodText;
+    }
+    
+    setInterval(updateClock, 1000);
+    updateClock(); 
+
+    window.onload = () => {
+        const siteUrl = window.location.href; 
+        new QRCode(document.getElementById("qrcode"), {
+            text: siteUrl,
+            width: 80,
+            height: 80,
+            colorDark : "#1e293b",
+            colorLight : "#ffffff",
+            correctLevel : QRCode.CorrectLevel.L
+        });
+    };
+
+    let searchTimeout;
+    document.getElementById('title').addEventListener('input', (e) => {
+        clearTimeout(searchTimeout);
+        const query = e.target.value;
+        const suggestionsList = document.getElementById('suggestions-list');
+
+        if (query.length < 2) {
+            suggestionsList.innerHTML = '';
+            suggestionsList.classList.add('hidden');
+            return;
+        }
+
+        searchTimeout = setTimeout(async () => {
+            try {
+                const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&entity=song&limit=5&country=KR`);
+                const data = await res.json();
+                
+                if (data.results.length > 0) {
+                    suggestionsList.innerHTML = data.results.map(track => `
+                        <div class="suggestion-item p-4 cursor-pointer border-b border-gray-100 last:border-0 flex flex-col" 
+                             onclick="selectSong('${track.trackName.replace(/'/g, "\\'")}', '${track.artistName.replace(/'/g, "\\'")}')">
+                            <span class="font-black text-indigo-950 text-lg">${track.trackName}</span>
+                            <span class="text-sm font-bold text-indigo-500">${track.artistName}</span>
+                        </div>
+                    `).join('');
+                    suggestionsList.classList.remove('hidden');
+                } else {
+                    suggestionsList.innerHTML = '<div class="p-4 text-sm font-bold text-gray-400">검색 결과가 없습니다. 직접 입력해주세요.</div>';
+                    suggestionsList.classList.remove('hidden');
+                }
+            } catch (err) { console.error('검색 오류:', err); }
+        }, 300); 
+    });
+
+    function selectSong(title, artist) {
+        document.getElementById('title').value = title;
+        document.getElementById('artist').value = artist;
+        document.getElementById('suggestions-list').classList.add('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('#title') && !e.target.closest('#suggestions-list')) {
+            document.getElementById('suggestions-list').classList.add('hidden');
+        }
+    });
+
     function handleAnonymousToggle(checkbox) {
         const requesterInput = document.getElementById('requester');
         if (checkbox.checked) {
@@ -139,28 +261,29 @@
             const listContainer = document.getElementById('requestList');
 
             if (!data || data.length === 0) {
-                listContainer.innerHTML = '<div class="py-20 text-center text-indigo-950/20 font-black italic text-xl">대기 중...</div>';
+                listContainer.innerHTML = '<div class="py-20 text-center text-indigo-950/20 font-black italic text-xl">대기 중인 곡이 없습니다. 첫 번째로 신청해 보세요!</div>';
                 return;
             }
 
             listContainer.innerHTML = data.map(item => `
                 <div class="relative bg-white p-5 md:p-6 rounded-[1.5rem] md:rounded-[2rem] shadow-lg border-b-4 border-indigo-100 transition-all">
                     <button onclick="deleteItem(${item.id})" class="admin-view absolute -top-2 -right-2 bg-red-500 text-white w-7 h-7 rounded-full shadow-lg items-center justify-center z-20 font-bold">✕</button>
+                    
                     <div class="flex items-start justify-between mb-2">
-                        <div class="max-w-[60%]">
-                            <div class="font-black text-xl md:text-2xl text-indigo-950 leading-tight truncate">${item.title}</div>
-                            <div class="text-sm md:text-md text-indigo-500 font-black">${item.artist}</div>
+                        <div class="max-w-[70%]">
+                            <div class="font-black text-xl md:text-3xl text-indigo-950 leading-tight break-keep">${item.title}</div>
+                            <div class="text-sm md:text-lg text-indigo-500 font-black mt-1">${item.artist}</div>
                         </div>
-                        <div class="text-right flex flex-col items-end gap-2">
-                            <span class="rainbow-tag text-[9px] md:text-[11px] px-3 py-1.5 rounded-full shadow-md block whitespace-nowrap">
+                        <div class="text-right flex flex-col items-end gap-2 shrink-0">
+                            <span class="rainbow-tag text-[10px] md:text-[12px] px-3 py-1.5 rounded-full shadow-md block whitespace-nowrap">
                                 👤 ${item.is_anonymous ? '비밀스런 익명' : (item.requester || '미기명')}
                             </span>
-                            <button onclick="likeItem(${item.id}, ${item.likes})" class="like-btn flex items-center gap-1 bg-pink-50 hover:bg-pink-100 text-pink-500 px-3 py-1 rounded-full text-[10px] font-black border border-pink-100 transition-all">
+                            <button onclick="likeItem(${item.id}, ${item.likes})" class="like-btn flex items-center gap-1.5 bg-pink-50 hover:bg-pink-100 text-pink-500 px-4 py-1.5 rounded-full text-[12px] font-black border border-pink-100 transition-all shadow-sm">
                                 ❤️ ${item.likes || 0}
                             </button>
                         </div>
                     </div>
-                    ${item.story ? `<div class="mt-3 p-3 bg-slate-50 rounded-xl border-l-4 border-indigo-400"><p class="text-[12px] md:text-[14px] text-slate-800 leading-relaxed font-black italic">"${item.story}"</p></div>` : ''}
+                    ${item.story ? `<div class="mt-4 p-4 bg-slate-50 rounded-xl border-l-4 border-indigo-400"><p class="text-[13px] md:text-[15px] text-slate-800 leading-relaxed font-black italic">"${item.story}"</p></div>` : ''}
                 </div>
             `).join('');
         } catch (e) { console.error(e); }
@@ -184,15 +307,13 @@
         const { error } = await _supabase.from('requests').insert([payload]);
         
         if (!error) {
-            document.getElementById('msg').innerText = "✅ 신청 완료!";
+            document.getElementById('msg').innerText = "✅ 신청이 접수되었습니다!";
             document.getElementById('musicForm').reset();
-            handleAnonymousToggle(document.getElementById('isAnonymous')); // 폼 리셋 후 상태 초기화
+            handleAnonymousToggle(document.getElementById('isAnonymous'));
             setTimeout(() => { document.getElementById('msg').innerText = ""; }, 3000);
             fetchRequests();
         } else {
-            // 🚨 에러 발생 시 화면에 경고창을 띄워줍니다!
-            alert("❌ 신청 실패! (Supabase 테이블 설정을 확인하세요)\n에러 내용: " + error.message);
-            console.error("자세한 에러:", error);
+            alert("❌ 신청 실패!\n에러 내용: " + error.message);
         }
         submitBtn.disabled = false;
     });
