@@ -8,7 +8,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Pretendard', sans-serif; background: #0f172a; color: #1e293b; margin: 0; overflow: hidden; }
+        body { font-family: 'Pretendard', sans-serif; background: #0f172a; color: #1e293b; margin: 0; min-height: 100vh; overflow-x: hidden; }
         .glass-bg {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1;
             background: linear-gradient(-45deg, #6366f1, #a855f7, #ec4899, #3b82f6);
@@ -16,181 +16,191 @@
         }
         @keyframes gradient { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
         
-        /* 왼쪽 패널 (신청 폼 - 더 크게) */
-        .glass-panel-left { 
-            background: rgba(255, 255, 255, 0.2); 
-            backdrop-filter: blur(40px); 
-            border: 1px solid rgba(255, 255, 255, 0.4); 
-            box-shadow: 0 10px 40px 0 rgba(0, 0, 0, 0.2);
-        }
-
-        /* 오른쪽 패널 (목록 - 더 밝게) */
-        .glass-panel-right { 
-            background: rgba(255, 255, 255, 0.7); 
-            backdrop-filter: blur(20px); 
-            border: 1px solid rgba(255, 255, 255, 0.6); 
-        }
+        .glass-panel-left { background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(40px); border: 1px solid rgba(255, 255, 255, 0.4); box-shadow: 0 10px 40px 0 rgba(0, 0, 0, 0.2); }
+        .glass-panel-right { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.6); }
         
-        /* 무지개 그라데이션 애니메이션 태그 */
         .rainbow-tag {
-            background: linear-gradient(45deg, #8b8bec, #c189ea, #bf89eb);
-            background-size: 400% 400%;
-            animation: rainbow 8s ease infinite;
-            color: white !important;
-            font-weight: 900;
-            text-shadow: 1px 1px 2px rgba(0,0,0,0.4);
+            background: linear-gradient(45deg, #8b8bec, #c189ea, #bf89eb); background-size: 400% 400%;
+            animation: rainbow 8s ease infinite; color: white !important; font-weight: 900; text-shadow: 1px 1px 2px rgba(0,0,0,0.4);
         }
-        @keyframes rainbow {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-        }
+        @keyframes rainbow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
 
-        /* 입력창 가시성 극대화 */
-        .custom-input {
-            background: white !important;
-            border: 2px solid rgba(0, 0, 0, 0.05) !important;
-            color: #1e293b !important;
-            font-weight: 800;
-        }
-        .custom-input::placeholder { color: #94a3b8; font-weight: 400; }
+        .custom-input { background: white !important; border: 2px solid rgba(0, 0, 0, 0.05) !important; color: #1e293b !important; font-weight: 800; transition: all 0.3s; }
+        .custom-input:disabled { background: rgba(255, 255, 255, 0.3) !important; color: rgba(255, 255, 255, 0.7) !important; cursor: not-allowed; }
         
-        .custom-scroll::-webkit-scrollbar { width: 6px; }
-        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.2); border-radius: 10px; }
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.1); border-radius: 10px; }
+        
+        .admin-view { display: none !important; }
+        .admin-mode-active .admin-view { display: flex !important; }
+        .like-btn:active { transform: scale(1.4); transition: 0.1s; }
     </style>
 </head>
-<body class="min-h-screen p-4 md:p-8 flex items-center justify-center">
+<body class="p-4 md:p-8">
     <div class="glass-bg"></div>
 
-    <main class="w-full max-w-7xl grid grid-cols-1 md:grid-cols-12 gap-8 h-[85vh]">
-        <section class="md:col-span-7 glass-panel-left p-10 md:p-14 rounded-[3rem] flex flex-col justify-center">
-            <header class="mb-10">
-                <h1 class="text-6xl font-black mb-3 tracking-tighter text-white drop-shadow-xl">MUSIC REQUEST</h1>
-                <p class="text-white font-bold text-xl opacity-90">당신의 신청곡이 학교에 울려 퍼집니다 </p>
-                <p class="text-white font-bold text-xl opacity-150 text-right">by coding class</p>
+    <main class="w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:h-[88vh]">
+        
+        <section class="lg:col-span-7 glass-panel-left p-6 md:p-10 lg:p-14 rounded-[2rem] md:rounded-[3rem] flex flex-col justify-center">
+            <header class="mb-6 md:mb-10">
+                <h1 class="text-4xl md:text-5xl lg:text-6xl font-black mb-3 tracking-tighter text-white drop-shadow-xl">MUSIC REQUEST</h1>
+                <p class="text-white font-bold text-lg md:text-xl opacity-90">당신의 신청곡이 학교에 울려 퍼집니다</p>
             </header>
 
-            <form id="musicForm" class="space-y-4" autocomplete="off">
-                <div class="grid grid-cols-2 gap-4">
-                    <input type="text" id="requester" required placeholder="신청자 (학번 이름)" 
-                        class="custom-input rounded-2xl px-6 py-5 focus:outline-none focus:ring-4 focus:ring-white/50 transition-all text-lg">
-                    <input type="text" id="title" required placeholder="노래 제목" 
-                        class="custom-input rounded-2xl px-6 py-5 focus:outline-none focus:ring-4 focus:ring-white/50 transition-all text-lg">
+            <form id="musicForm" class="space-y-3 md:space-y-4" autocomplete="off">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
+                    <div class="relative">
+                        <input type="text" id="requester" required placeholder="신청자 (학번 이름)" class="w-full custom-input rounded-xl md:rounded-2xl px-5 py-4 focus:outline-none focus:ring-4 focus:ring-white/50 text-base md:text-lg">
+                        <div class="flex items-center gap-2 mt-2 px-2">
+                            <input type="checkbox" id="isAnonymous" onchange="handleAnonymousToggle(this)" class="w-4 h-4 accent-indigo-600 cursor-pointer">
+                            <label for="isAnonymous" class="text-white text-sm font-bold cursor-pointer select-none">익명으로 신청하기</label>
+                        </div>
+                    </div>
+                    <input type="text" id="title" required placeholder="노래 제목" class="custom-input rounded-xl md:rounded-2xl px-5 py-4 focus:outline-none focus:ring-4 focus:ring-white/50 transition-all text-base md:text-lg">
                 </div>
-                <input type="text" id="artist" required placeholder="가수 이름" 
-                    class="w-full custom-input rounded-2xl px-6 py-5 focus:outline-none focus:ring-4 focus:ring-white/50 transition-all text-lg">
-                <textarea id="story" rows="4" placeholder="사연을 적어주세요 (선택)" 
-                    class="w-full custom-input rounded-2xl px-6 py-5 focus:outline-none focus:ring-4 focus:ring-white/50 transition-all resize-none text-lg font-bold"></textarea>
-                
-                <button type="submit" id="submitBtn" 
-                    class="w-full bg-indigo-600 text-white font-black py-6 rounded-2xl hover:bg-indigo-700 active:scale-95 transition-all text-2xl shadow-2xl mt-4">신청하기</button>
+                <input type="text" id="artist" required placeholder="가수 이름" class="w-full custom-input rounded-xl md:rounded-2xl px-5 py-4 focus:outline-none focus:ring-4 focus:ring-white/50 transition-all text-base md:text-lg">
+                <textarea id="story" rows="3" placeholder="사연을 적어주세요 (선택)" class="w-full custom-input rounded-xl md:rounded-2xl px-5 py-4 focus:outline-none focus:ring-4 focus:ring-white/50 transition-all resize-none text-base md:text-lg font-bold"></textarea>
+                <button type="submit" id="submitBtn" class="w-full bg-indigo-600 text-white font-black py-4 md:py-6 rounded-xl md:rounded-2xl hover:bg-indigo-700 active:scale-95 transition-all text-xl md:text-2xl shadow-2xl mt-2">신청하기</button>
             </form>
-            <p id="msg" class="text-center mt-6 font-black text-xl text-white drop-shadow-md"></p>
+            <p id="msg" class="text-center mt-4 font-black text-lg text-white drop-shadow-md min-h-[1.5rem]"></p>
         </section>
 
-        <section class="md:col-span-5 glass-panel-right p-8 rounded-[3rem] flex flex-col overflow-hidden">
-            <div class="flex justify-between items-center mb-8">
-                <h2 class="text-2xl font-black italic tracking-tight text-indigo-950">LIVE LIST</h2>
-                <span class="flex items-center gap-1.5 bg-red-100 text-red-600 px-3 py-1 rounded-full text-xs font-black animate-pulse">
-                    ● ON AIR
-                </span>
+        <section id="listContainer" class="lg:col-span-5 glass-panel-right p-6 md:p-8 rounded-[2rem] md:rounded-[3rem] flex flex-col h-[60vh] lg:h-auto overflow-hidden">
+            <div class="flex justify-between items-start mb-6">
+                <div>
+                    <h2 class="text-xl md:text-2xl font-black italic tracking-tight text-indigo-950">LIVE LIST</h2>
+                    <span class="flex items-center gap-1.5 bg-red-100 text-red-600 px-3 py-1 rounded-full text-[9px] font-black animate-pulse mt-1 w-fit">● ON AIR</span>
+                </div>
+                
+                <div class="flex flex-col gap-2 items-end">
+                    <button id="adminModeBtn" onclick="toggleAdminMode()" class="bg-slate-200/50 hover:bg-slate-300/50 text-slate-600 text-[10px] font-bold px-3 py-1.5 rounded-lg transition-all">관리자 로그인</button>
+                    <button id="clearAllBtn" onclick="deleteAllRequests()" class="admin-view bg-red-500 hover:bg-red-600 text-white text-[10px] font-black px-3 py-1.5 rounded-lg shadow-lg">전체 초기화</button>
+                </div>
             </div>
             
-            <div id="requestList" class="flex-1 overflow-y-auto custom-scroll space-y-5 pr-2">
-                <p class="text-center text-indigo-950/40 py-20 italic font-black text-lg">목록 로딩 중...</p>
-            </div>
+            <div id="requestList" class="flex-1 overflow-y-auto custom-scroll space-y-4 pr-1"></div>
         </section>
     </main>
 
     <script>
-    // 1. Supabase 연결 설정
-const SUPABASE_URL = 'https://xbkgnzjrzdadsttwjune.supabase.co'; 
-const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhia2duempyemRhZHN0dHdqdW5lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkwOTczMTAsImV4cCI6MjA4NDY3MzMxMH0.W29GXu9e4kI_7DzExdpNWK3ANr4CR0MXiHYSXpj1EnU';
+    const SUPABASE_URL = 'https://xbkgnzjrzdadsttwjune.supabase.co'; 
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhia2duempyemRhZHN0dHdqdW5lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkwOTczMTAsImV4cCI6MjA4NDY3MzMxMH0.W29GXu9e4kI_7DzExdpNWK3ANr4CR0MXiHYSXpj1EnU';
+    const ADMIN_PW = '0503';
 
-const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    let isAdminActive = false;
 
-const form = document.getElementById('musicForm');
-const listContainer = document.getElementById('requestList');
-const msg = document.getElementById('msg');
-
-// 2. 데이터 불러오기 함수
-async function fetchRequests() {
-    try {
-        const { data, error } = await _supabase
-            .from('requests')
-            .select('*')
-            .order('created_at', { ascending: false });
-
-        if (error) throw error;
-
-        if (!data || data.length === 0) {
-            listContainer.innerHTML = '<div class="h-full flex items-center justify-center text-indigo-950/30 font-black italic text-xl">아직 신청곡이 없습니다.</div>';
-            return;
+    // 익명 토글 시 입력창 제어
+    function handleAnonymousToggle(checkbox) {
+        const requesterInput = document.getElementById('requester');
+        if (checkbox.checked) {
+            requesterInput.value = ""; 
+            requesterInput.disabled = true; 
+            requesterInput.placeholder = "익명 모드 활성화됨";
+            requesterInput.required = false; 
+        } else {
+            requesterInput.disabled = false;
+            requesterInput.placeholder = "신청자 (학번 이름)";
+            requesterInput.required = true; 
         }
+    }
 
-        listContainer.innerHTML = data.map(item => `
-            <div class="bg-white p-6 rounded-[2rem] shadow-lg border-b-4 border-indigo-100 transition-all hover:scale-[1.02]">
-                <div class="flex items-start justify-between mb-3">
-                    <div class="max-w-[65%]">
-                        <div class="font-black text-2xl text-indigo-950 leading-tight truncate">${item.title}</div>
-                        <div class="text-md text-indigo-500 font-black">${item.artist}</div>
+    function toggleAdminMode() {
+        if (!isAdminActive) {
+            const pw = prompt("관리자 인증:");
+            if (pw === ADMIN_PW) {
+                isAdminActive = true;
+                document.getElementById('listContainer').classList.add('admin-mode-active');
+                document.getElementById('adminModeBtn').innerText = "관리자 로그아웃";
+            } else if (pw !== null) alert("비밀번호 오류");
+        } else {
+            isAdminActive = false;
+            document.getElementById('listContainer').classList.remove('admin-mode-active');
+            document.getElementById('adminModeBtn').innerText = "관리자 로그인";
+        }
+    }
+
+    async function likeItem(id, currentLikes) {
+        await _supabase.from('requests').update({ likes: (currentLikes || 0) + 1 }).eq('id', id);
+    }
+
+    async function deleteItem(id) {
+        if (confirm("삭제할까요?")) await _supabase.from('requests').delete().eq('id', id);
+    }
+
+    async function deleteAllRequests() {
+        if (confirm("🚨 전체 삭제하시겠습니까?")) await _supabase.from('requests').delete().gt('id', 0);
+    }
+
+    async function fetchRequests() {
+        try {
+            const { data, error } = await _supabase.from('requests').select('*').order('created_at', { ascending: false });
+            if (error) throw error;
+            const listContainer = document.getElementById('requestList');
+
+            if (!data || data.length === 0) {
+                listContainer.innerHTML = '<div class="py-20 text-center text-indigo-950/20 font-black italic text-xl">대기 중...</div>';
+                return;
+            }
+
+            listContainer.innerHTML = data.map(item => `
+                <div class="relative bg-white p-5 md:p-6 rounded-[1.5rem] md:rounded-[2rem] shadow-lg border-b-4 border-indigo-100 transition-all">
+                    <button onclick="deleteItem(${item.id})" class="admin-view absolute -top-2 -right-2 bg-red-500 text-white w-7 h-7 rounded-full shadow-lg items-center justify-center z-20 font-bold">✕</button>
+                    <div class="flex items-start justify-between mb-2">
+                        <div class="max-w-[60%]">
+                            <div class="font-black text-xl md:text-2xl text-indigo-950 leading-tight truncate">${item.title}</div>
+                            <div class="text-sm md:text-md text-indigo-500 font-black">${item.artist}</div>
+                        </div>
+                        <div class="text-right flex flex-col items-end gap-2">
+                            <span class="rainbow-tag text-[9px] md:text-[11px] px-3 py-1.5 rounded-full shadow-md block whitespace-nowrap">
+                                👤 ${item.is_anonymous ? '비밀스런 익명' : (item.requester || '미기명')}
+                            </span>
+                            <button onclick="likeItem(${item.id}, ${item.likes})" class="like-btn flex items-center gap-1 bg-pink-50 hover:bg-pink-100 text-pink-500 px-3 py-1 rounded-full text-[10px] font-black border border-pink-100 transition-all">
+                                ❤️ ${item.likes || 0}
+                            </button>
+                        </div>
                     </div>
-                    <div class="text-right">
-                        <span class="rainbow-tag text-[11px] px-4 py-2 rounded-full shadow-md block whitespace-nowrap">
-                            👤 ${item.requester || '익명'}
-                        </span>
-                    </div>
+                    ${item.story ? `<div class="mt-3 p-3 bg-slate-50 rounded-xl border-l-4 border-indigo-400"><p class="text-[12px] md:text-[14px] text-slate-800 leading-relaxed font-black italic">"${item.story}"</p></div>` : ''}
                 </div>
-                ${item.story ? `
-                    <div class="mt-4 p-4 bg-slate-50 rounded-2xl border-l-8 border-indigo-400">
-                        <p class="text-[14px] text-slate-800 leading-relaxed font-black italic">"${item.story}"</p>
-                    </div>
-                ` : ''}
-            </div>
-        `).join('');
-    } catch (e) {
-        console.error('데이터 로드 실패:', e);
-        listContainer.innerHTML = '<p class="text-center text-red-500 font-bold">데이터를 가져오지 못했습니다.</p>';
-    }
-}
-
-// 3. 신청 버튼 클릭 이벤트
-form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const submitBtn = document.getElementById('submitBtn');
-
-    const requester = document.getElementById('requester').value;
-    const title = document.getElementById('title').value;
-    const artist = document.getElementById('artist').value;
-    const story = document.getElementById('story').value;
-
-    submitBtn.disabled = true;
-    submitBtn.innerText = '전송 중...';
-
-    const { error } = await _supabase
-        .from('requests')
-        .insert([{ requester, title, artist, story }]);
-
-    if (error) {
-        alert('신청 실패: ' + error.message);
-    } else {
-        msg.innerText = '✨ 성공적으로 신청되었습니다!';
-        form.reset();
-        fetchRequests();
-        setTimeout(() => { msg.innerText = ''; }, 3000);
+            `).join('');
+        } catch (e) { console.error(e); }
     }
 
-    submitBtn.disabled = false;
-    submitBtn.innerText = '신청하기';
-});
+    document.getElementById('musicForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const submitBtn = document.getElementById('submitBtn');
+        const isAnon = document.getElementById('isAnonymous').checked;
+        const requesterValue = document.getElementById('requester').value;
 
-// 4. 실시간 리스너 및 초기 실행
-_supabase
-    .channel('public:requests')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, () => fetchRequests())
-    .subscribe();
+        const payload = {
+            requester: isAnon ? "익명" : requesterValue,
+            title: document.getElementById('title').value,
+            artist: document.getElementById('artist').value,
+            story: document.getElementById('story').value,
+            is_anonymous: isAnon
+        };
 
-fetchRequests();
+        submitBtn.disabled = true;
+        const { error } = await _supabase.from('requests').insert([payload]);
+        
+        if (!error) {
+            document.getElementById('msg').innerText = "✅ 신청 완료!";
+            document.getElementById('musicForm').reset();
+            handleAnonymousToggle(document.getElementById('isAnonymous')); // 폼 리셋 후 상태 초기화
+            setTimeout(() => { document.getElementById('msg').innerText = ""; }, 3000);
+            fetchRequests();
+        } else {
+            // 🚨 에러 발생 시 화면에 경고창을 띄워줍니다!
+            alert("❌ 신청 실패! (Supabase 테이블 설정을 확인하세요)\n에러 내용: " + error.message);
+            console.error("자세한 에러:", error);
+        }
+        submitBtn.disabled = false;
+    });
+
+    _supabase.channel('public:requests').on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, () => fetchRequests()).subscribe();
+    fetchRequests();
+    window.deleteItem = deleteItem;
+    window.likeItem = likeItem;
     </script>
 </body>
 </html>
