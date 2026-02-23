@@ -20,6 +20,7 @@
         .glass-panel-left { background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(40px); border: 1px solid rgba(255, 255, 255, 0.4); box-shadow: 0 10px 40px 0 rgba(0, 0, 0, 0.2); }
         .glass-panel-right { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.6); }
         .glass-qr { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.8); box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .glass-modal { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(20px); border: 2px solid rgba(99, 102, 241, 0.3); box-shadow: 0 20px 50px rgba(0,0,0,0.3); }
         
         .rainbow-tag {
             background: linear-gradient(45deg, #8b8bec, #c189ea, #bf89eb); background-size: 400% 400%;
@@ -46,7 +47,7 @@
         .suggestion-item:hover { background-color: rgba(99, 102, 241, 0.1); }
     </style>
 </head>
-<body class="p-4 md:p-8">
+<body class="p-4 md:p-8 relative">
     <div class="glass-bg"></div>
 
     <main class="w-full max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:h-[88vh]">
@@ -88,12 +89,13 @@
         </section>
 
         <section id="listContainer" class="lg:col-span-5 glass-panel-right p-6 md:p-8 rounded-[2rem] md:rounded-[3rem] flex flex-col h-[60vh] lg:h-auto overflow-hidden relative">
-            
             <div class="flex justify-between items-start mb-4 md:mb-6">
                 <div class="flex flex-col gap-2">
                     <div class="flex items-center gap-3">
                         <h2 class="text-xl md:text-3xl font-black italic tracking-tight text-indigo-950">LIVE LIST</h2>
                         <button id="adminModeBtn" onclick="toggleAdminMode()" class="text-slate-400 hover:text-slate-600 text-[11px] font-bold underline transition-colors">관리자</button>
+                        
+                        <button onclick="openFilterModal()" class="admin-view bg-indigo-500 hover:bg-indigo-600 text-white text-[10px] font-black px-2 py-1 rounded-md shadow-sm">비속어 필터 ⚙️</button>
                         <button id="clearAllBtn" onclick="deleteAllRequests()" class="admin-view bg-red-500 hover:bg-red-600 text-white text-[10px] font-black px-2 py-1 rounded-md shadow-sm">전체 초기화</button>
                     </div>
                     <span class="flex items-center gap-1.5 bg-red-100 text-red-600 px-3 py-1 rounded-full text-[10px] font-black animate-pulse w-fit">● ON AIR</span>
@@ -109,18 +111,58 @@
         </section>
     </main>
 
+    <div id="filterModal" class="fixed inset-0 bg-black/50 z-50 hidden flex-items-center justify-center p-4 backdrop-blur-sm transition-all flex items-center">
+        <div class="glass-modal w-full max-w-md rounded-[2rem] p-6 md:p-8 flex flex-col">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-black text-indigo-950">비속어 필터 설정 🤬</h3>
+                <button onclick="closeFilterModal()" class="text-slate-400 hover:text-red-500 font-black text-xl">✕</button>
+            </div>
+            
+            <div class="flex gap-2 mb-4">
+                <input type="text" id="newBannedWord" placeholder="차단할 단어 입력" class="flex-1 custom-input rounded-xl px-4 py-3 focus:outline-none focus:ring-4 focus:ring-indigo-500/30 text-base">
+                <button onclick="addBannedWord()" class="bg-indigo-600 text-white font-black px-6 rounded-xl hover:bg-indigo-700 active:scale-95 transition-all">추가</button>
+            </div>
+
+            <div class="bg-slate-50 border-2 border-slate-100 rounded-xl p-4 flex-1 h-[300px] overflow-y-auto custom-scroll">
+                <p class="text-xs text-slate-400 font-bold mb-3">현재 등록된 금지어</p>
+                <div id="bannedWordsList" class="flex flex-wrap gap-2">
+                    </div>
+            </div>
+        </div>
+    </div>
+
     <script>
     const SUPABASE_URL = 'https://xbkgnzjrzdadsttwjune.supabase.co'; 
     const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhia2duempyemRhZHN0dHdqdW5lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkwOTczMTAsImV4cCI6MjA4NDY3MzMxMH0.W29GXu9e4kI_7DzExdpNWK3ANr4CR0MXiHYSXpj1EnU';
     const ADMIN_PW = '0503';
     const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    
     let isAdminActive = false;
+    let bannedWordsArray = []; // ⭐️ DB에서 불러온 비속어를 저장할 배열
 
-    // 풍생고 맞춤형 시간표 (13:30 5교시 시작)
+    // ⭐️ 비속어 로드 함수
+    async function loadBannedWords() {
+        try {
+            const { data, error } = await _supabase.from('banned_words').select('id, word');
+            if (error) throw error;
+            bannedWordsArray = data || [];
+            renderBannedWords();
+        } catch (error) {
+            console.error("비속어 목록을 불러오는 중 오류 발생:", error);
+        }
+    }
+
+    // ⭐️ 비속어 체크 함수 (띄어쓰기 꼼수 방지를 위해 공백 제거 후 검사)
+    function containsProfanity(text) {
+        if (!text) return false;
+        const textWithoutSpaces = text.replace(/\s+/g, '');
+        return bannedWordsArray.some(item => textWithoutSpaces.includes(item.word.replace(/\s+/g, '')));
+    }
+
+    // 풍생고 맞춤형 시간표
     function updateClock() {
         const now = new Date();
         const days = ['일', '월', '화', '수', '목', '금', '토'];
-        
         const dateString = `${now.getMonth() + 1}월 ${now.getDate()}일 (${days[now.getDay()]})`;
         const timeString = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
         document.getElementById('current-time').innerText = `${dateString} ${timeString}`;
@@ -129,9 +171,8 @@
         const dayOfWeek = now.getDay();
         let periodText = "수업 종료 (하교)";
 
-        if (dayOfWeek === 0 || dayOfWeek === 6) {
-            periodText = "주말 (학교 안 가는 날 😎)";
-        } else {
+        if (dayOfWeek === 0 || dayOfWeek === 6) { periodText = "주말 (학교 안 가는 날 😎)"; }
+        else {
             if (currentMinutes < 530) periodText = "등교 전 🌅";
             else if (currentMinutes >= 530 && currentMinutes < 580) periodText = "1교시 수업중 📚";
             else if (currentMinutes >= 580 && currentMinutes < 590) periodText = "쉬는 시간 🎵 (2교시 준비)";
@@ -140,7 +181,7 @@
             else if (currentMinutes >= 650 && currentMinutes < 700) periodText = "3교시 수업중 📚";
             else if (currentMinutes >= 700 && currentMinutes < 710) periodText = "쉬는 시간 🎵 (4교시 준비)";
             else if (currentMinutes >= 710 && currentMinutes < 760) periodText = "4교시 수업중 📚";
-            else if (currentMinutes >= 760 && currentMinutes < 810) periodText = "점심 시간 🍚 (신청곡 듣기 딱 좋은 시간!)";
+            else if (currentMinutes >= 760 && currentMinutes < 810) periodText = "점심 시간 🍚";
             else if (currentMinutes >= 810 && currentMinutes < 860) periodText = "5교시 수업중 📚";
             else if (currentMinutes >= 860 && currentMinutes < 870) periodText = "쉬는 시간 🎵 (6교시 준비)";
             else if (currentMinutes >= 870 && currentMinutes < 920) periodText = "6교시 수업중 📚";
@@ -148,24 +189,18 @@
             else if (currentMinutes >= 930 && currentMinutes < 980) periodText = "7교시 수업중 📚";
             else if (currentMinutes >= 980) periodText = "청소 및 하교 🎒";
         }
-
         document.getElementById('current-period').innerText = periodText;
     }
     
     setInterval(updateClock, 1000);
     updateClock(); 
 
-    // ⭐️ QR코드 URL을 Vercel 주소로 고정
     window.onload = () => {
         const siteUrl = 'https://musicproject-sigma.vercel.app/'; 
         new QRCode(document.getElementById("qrcode"), {
-            text: siteUrl,
-            width: 64,
-            height: 64,
-            colorDark : "#1e293b",
-            colorLight : "#ffffff",
-            correctLevel : QRCode.CorrectLevel.L
+            text: siteUrl, width: 64, height: 64, colorDark : "#1e293b", colorLight : "#ffffff", correctLevel : QRCode.CorrectLevel.L
         });
+        loadBannedWords(); // ⭐️ 페이지 로딩 시 비속어 목록 불러오기
     };
 
     let searchTimeout;
@@ -175,9 +210,7 @@
         const suggestionsList = document.getElementById('suggestions-list');
 
         if (query.length < 2) {
-            suggestionsList.innerHTML = '';
-            suggestionsList.classList.add('hidden');
-            return;
+            suggestionsList.innerHTML = ''; suggestionsList.classList.add('hidden'); return;
         }
 
         searchTimeout = setTimeout(async () => {
@@ -217,14 +250,9 @@
     function handleAnonymousToggle(checkbox) {
         const requesterInput = document.getElementById('requester');
         if (checkbox.checked) {
-            requesterInput.value = ""; 
-            requesterInput.disabled = true; 
-            requesterInput.placeholder = "익명 모드 활성화됨";
-            requesterInput.required = false; 
+            requesterInput.value = ""; requesterInput.disabled = true; requesterInput.placeholder = "익명 모드 활성화됨"; requesterInput.required = false; 
         } else {
-            requesterInput.disabled = false;
-            requesterInput.placeholder = "신청자 (학번 이름)";
-            requesterInput.required = true; 
+            requesterInput.disabled = false; requesterInput.placeholder = "신청자 (학번 이름)"; requesterInput.required = true; 
         }
     }
 
@@ -235,7 +263,7 @@
                 isAdminActive = true;
                 document.getElementById('listContainer').classList.add('admin-mode-active');
                 document.getElementById('adminModeBtn').innerText = "관리자 로그아웃";
-            } else if (pw !== null) alert("비밀번호 오류");
+            } else if (pw !== null) alert("비밀번호 틀림");
         } else {
             isAdminActive = false;
             document.getElementById('listContainer').classList.remove('admin-mode-active');
@@ -243,17 +271,56 @@
         }
     }
 
-    async function likeItem(id, currentLikes) {
-        await _supabase.from('requests').update({ likes: (currentLikes || 0) + 1 }).eq('id', id);
+    // ⭐️ 모달 열기/닫기
+    function openFilterModal() { document.getElementById('filterModal').classList.remove('hidden'); }
+    function closeFilterModal() { document.getElementById('filterModal').classList.add('hidden'); }
+
+    // ⭐️ 비속어 화면에 그리기
+    function renderBannedWords() {
+        const listContainer = document.getElementById('bannedWordsList');
+        if (bannedWordsArray.length === 0) {
+            listContainer.innerHTML = '<span class="text-sm text-slate-400 font-bold">등록된 금지어가 없습니다.</span>';
+            return;
+        }
+        listContainer.innerHTML = bannedWordsArray.map(item => `
+            <span class="bg-red-100 text-red-600 font-bold px-3 py-1.5 rounded-lg text-sm flex items-center gap-2 shadow-sm">
+                ${item.word}
+                <button onclick="deleteBannedWord(${item.id})" class="hover:text-red-900 bg-red-200/50 w-5 h-5 rounded-full flex items-center justify-center transition-colors">✕</button>
+            </span>
+        `).join('');
     }
 
-    async function deleteItem(id) {
-        if (confirm("삭제할까요?")) await _supabase.from('requests').delete().eq('id', id);
+    // ⭐️ 비속어 추가 함수
+    async function addBannedWord() {
+        const input = document.getElementById('newBannedWord');
+        const word = input.value.trim();
+        if (!word) return;
+
+        const { data, error } = await _supabase.from('banned_words').insert([{ word: word }]).select();
+        if (!error) {
+            input.value = '';
+            bannedWordsArray.push(data[0]);
+            renderBannedWords();
+        } else {
+            alert("금지어 추가 실패!");
+        }
     }
 
-    async function deleteAllRequests() {
-        if (confirm("🚨 전체 삭제하시겠습니까?")) await _supabase.from('requests').delete().gt('id', 0);
+    // ⭐️ 비속어 삭제 함수
+    async function deleteBannedWord(id) {
+        if (!confirm("이 단어를 금지어에서 삭제할까요?")) return;
+        const { error } = await _supabase.from('banned_words').delete().eq('id', id);
+        if (!error) {
+            bannedWordsArray = bannedWordsArray.filter(item => item.id !== id);
+            renderBannedWords();
+        } else {
+            alert("삭제 실패!");
+        }
     }
+
+    async function likeItem(id, currentLikes) { await _supabase.from('requests').update({ likes: (currentLikes || 0) + 1 }).eq('id', id); }
+    async function deleteItem(id) { if (confirm("삭제할까요?")) await _supabase.from('requests').delete().eq('id', id); }
+    async function deleteAllRequests() { if (confirm("🚨 전체 삭제하시겠습니까?")) await _supabase.from('requests').delete().gt('id', 0); }
 
     async function fetchRequests() {
         try {
@@ -269,7 +336,6 @@
             listContainer.innerHTML = data.map(item => `
                 <div class="relative bg-white p-5 md:p-6 rounded-[1.5rem] md:rounded-[2rem] shadow-lg border-b-4 border-indigo-100 transition-all">
                     <button onclick="deleteItem(${item.id})" class="admin-view absolute -top-2 -right-2 bg-red-500 text-white w-7 h-7 rounded-full shadow-lg items-center justify-center z-20 font-bold">✕</button>
-                    
                     <div class="flex items-start justify-between mb-2">
                         <div class="max-w-[70%]">
                             <div class="font-black text-xl md:text-3xl text-indigo-950 leading-tight break-keep">${item.title}</div>
@@ -292,15 +358,26 @@
 
     document.getElementById('musicForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const submitBtn = document.getElementById('submitBtn');
+        
+        const titleInput = document.getElementById('title').value;
+        const artistInput = document.getElementById('artist').value;
+        const storyInput = document.getElementById('story').value;
         const isAnon = document.getElementById('isAnonymous').checked;
-        const requesterValue = document.getElementById('requester').value;
+        const requesterInput = document.getElementById('requester').value;
 
+        // ⭐️ 비속어 필터 검사 로직
+        const allText = `${titleInput} ${artistInput} ${storyInput} ${requesterInput}`;
+        if (containsProfanity(allText)) {
+            alert("🚨 삐빅! 신청 내용에 금지어(비속어)가 포함되어 있습니다. 바르고 고운 말을 사용해 주세요!");
+            return; // 등록 중지
+        }
+
+        const submitBtn = document.getElementById('submitBtn');
         const payload = {
-            requester: isAnon ? "익명" : requesterValue,
-            title: document.getElementById('title').value,
-            artist: document.getElementById('artist').value,
-            story: document.getElementById('story').value,
+            requester: isAnon ? "익명" : requesterInput,
+            title: titleInput,
+            artist: artistInput,
+            story: storyInput,
             is_anonymous: isAnon
         };
 
@@ -320,9 +397,9 @@
     });
 
     _supabase.channel('public:requests').on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, () => fetchRequests()).subscribe();
+    _supabase.channel('public:banned_words').on('postgres_changes', { event: '*', schema: 'public', table: 'banned_words' }, () => loadBannedWords()).subscribe(); // ⭐️ 금지어 실시간 업데이트
+    
     fetchRequests();
-    window.deleteItem = deleteItem;
-    window.likeItem = likeItem;
     </script>
 </body>
 </html>
